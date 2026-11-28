@@ -28,9 +28,9 @@ class SmartLinkHandler extends \FluentCampaign\App\Hooks\Handlers\SmartLinkHandl
 	 * @return void
 	 */
 	public function handleClick( $slug, $contact = null ) {
-		$smart_link = SmartLink::where( 'short', $slug )->first();
+		$smartLink = SmartLink::where( 'short', $slug )->first();
 
-		if ( ! $smart_link ) {
+		if ( ! $smartLink ) {
 			return;
 		}
 
@@ -40,20 +40,20 @@ class SmartLinkHandler extends \FluentCampaign\App\Hooks\Handlers\SmartLinkHandl
 
 		// Increment click count.
 		if ( $contact ) {
-			// Here to preserve original order. If this $smart_link->save();
+			// Here to preserve original order. If this $smartLink->save();
 			// doesn't need to be done before tags/lists, then this can be merged,
 			// and the save() can be done at the end.
-			++$smart_link->contact_clicks;
+			++$smartLink->contact_clicks;
 		}
 
-		++$smart_link->all_clicks;
-		$smart_link->save();
+		++$smartLink->all_clicks;
+		$smartLink->save();
 
 		if ( $contact ) {
-			$tags         = Arr::get( $smart_link->actions, 'tags' );
-			$lists        = Arr::get( $smart_link->actions, 'lists' );
-			$remove_tags  = Arr::get( $smart_link->actions, 'remove_tags' );
-			$remove_lists = Arr::get( $smart_link->actions, 'remove_lists' );
+			$tags        = Arr::get( $smartLink->actions, 'tags' );
+			$lists       = Arr::get( $smartLink->actions, 'lists' );
+			$removeTags  = Arr::get( $smartLink->actions, 'remove_tags' );
+			$removeLists = Arr::get( $smartLink->actions, 'remove_lists' );
 
 			// Perform actions based on smart link settings.
 			if ( $tags ) {
@@ -62,55 +62,54 @@ class SmartLinkHandler extends \FluentCampaign\App\Hooks\Handlers\SmartLinkHandl
 			if ( $lists ) {
 				$contact->attachLists( $lists );
 			}
-			if ( $remove_tags ) {
-				$contact->detachTags( $remove_tags );
+			if ( $removeTags ) {
+				$contact->detachTags( $removeTags );
 			}
-			if ( $remove_lists ) {
-				$contact->detachLists( $remove_lists );
+			if ( $removeLists ) {
+				$contact->detachLists( $removeLists );
 			}
 
-			if ( 'yes' === Arr::get( $smart_link->actions, 'auto_login' ) ) {
+			if ( 'yes' === Arr::get( $smartLink->actions, 'auto_login' ) ) {
 				$this->makeAutoLogin( $contact );
 			}
 		}
 
-		$target_url = $this->getTargetUrl( $smart_link, $contact );
+		$targetUrl = $this->getTargetUrl( $smartLink, $contact );
 
-		do_action( 'fluent_crm/smart_link_clicked_by_contact', $smart_link, $contact );
+		do_action( 'fluent_crm/smart_link_clicked_by_contact', $smartLink, $contact );
 		nocache_headers();
-		wp_safe_redirect( $target_url, 307 );
+		wp_safe_redirect( $targetUrl, 307 );
 		exit();
 	}
 
 	/**
 	 * Get the target URL for the smart link with query parameters preserved.
 	 *
-	 * @param SmartLink                     $smart_link The smart link object.
+	 * @param SmartLink                     $smartLink The smart link object.
 	 * @param \FluentCrm\App\Models\Contact $contact The contact object.
 	 *
 	 * @return string The target URL with query parameters preserved.
 	 */
-	public function getTargetUrl( $smart_link, $contact ) {
+	public function getTargetUrl( $smartLink, $contact ) {
 		$ignored_params = [ 'fluentcrm', 'route', 'slug' ]; // Define the parameters to ignore.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading query params for smart link redirect, nonce not applicable.
-		$query_params = array_diff_key( $_GET, array_flip( $ignored_params ) ); // Filter out ignored parameters.
-		$query_string = http_build_query( $query_params ); // Build the query string from remaining parameters.
+		$queryParams    = array_diff_key( $_GET, array_flip( $ignored_params ) ); // Filter out ignored parameters.
+		$queryString    = http_build_query( $queryParams ); // Build the query string from remaining parameters.
 
-		$target_url = $smart_link->target_url;
+		$targetUrl = $smartLink->target_url;
 
 		// Apply dynamic content if needed and redirect.
-		if ( strpos( $target_url, '{{' ) ) {
-			$target_url = apply_filters( 'fluent_crm/parse_campaign_email_text', $target_url, $contact );
-			$target_url = esc_url_raw( $target_url );
+		if ( strpos( $targetUrl, '{{' ) ) {
+			$targetUrl = apply_filters( 'fluent_crm/parse_campaign_email_text', $targetUrl, $contact );
+			$targetUrl = esc_url_raw( $targetUrl );
 		}
 
-		if ( false === strpos( $target_url, '?' ) ) {
-			$target_url .= '?';
+		if ( strpos( $targetUrl, '?' ) === false ) {
+			$targetUrl .= '?';
 		} else {
-			$target_url .= '&';
+			$targetUrl .= '&';
 		}
 
-		return $target_url . $query_string;
+		return $targetUrl . $queryString;
 	}
 
 	/**
@@ -131,8 +130,8 @@ class SmartLinkHandler extends \FluentCampaign\App\Hooks\Handlers\SmartLinkHandl
 			return false;
 		}
 
-		$will_allow_login = apply_filters( 'fluent_crm/will_make_auto_login', did_action( 'fluent_crm/smart_link_verified' ), $contact );
-		if ( ! $will_allow_login ) {
+		$willAllowLogin = apply_filters( 'fluent_crm/will_make_auto_login', did_action( 'fluent_crm/smart_link_verified' ), $contact );
+		if ( ! $willAllowLogin ) {
 			return false;
 		}
 
@@ -140,17 +139,16 @@ class SmartLinkHandler extends \FluentCampaign\App\Hooks\Handlers\SmartLinkHandl
 			return false;
 		}
 
-		$current_contact = fluentcrm_get_current_contact();
+		$currentContact = fluentcrm_get_current_contact();
 
-		if ( ! $current_contact || $current_contact->id !== $contact->id ) {
+		if ( ! $currentContact || $currentContact->id != $contact->id ) {
 			return false;
 		}
 
-		add_filter( 'authenticate', [ $this, 'allowProgrammaticLogin' ], 10, 3 );    // Hook in earlier than other callbacks to short-circuit them.
-		$user = wp_signon(
-			[
-				'user_login'    => $user->user_login,
-				'user_password' => '',
+		add_filter( 'authenticate', [ $this, 'allowProgrammaticLogin' ], 10, 3 );    // hook in earlier than other callbacks to short-circuit them
+		$user = wp_signon([
+			'user_login'    => $user->user_login,
+			'user_password' => '',
 			]
 		);
 		remove_filter( 'authenticate', [ $this, 'allowProgrammaticLogin' ], 10, 3 );

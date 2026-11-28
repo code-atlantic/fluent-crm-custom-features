@@ -58,7 +58,7 @@ class JSONEventTrackingHandler {
 	 *
 	 * @return array<int<0,max>,array<string,string>>
 	 */
-	public function get_event_tracking_props_options( $options = [] ) {
+	public function getEventTrackingPropsOptions( $options = [] ) {
 		$event_key = Arr::get( $options, 'event_key' );
 
 		$rows = EventTracker::select( [ 'value', 'event_key', 'title' ] )
@@ -66,7 +66,7 @@ class JSONEventTrackingHandler {
 			->orderBy( 'event_key', 'DESC' )
 			->get();
 
-		$formatted_items = [];
+		$formattedItems = [];
 
 		$unique_props = [];
 
@@ -83,23 +83,23 @@ class JSONEventTrackingHandler {
 				continue;
 			}
 
-			foreach ( $value as $prop_name => $prop_value ) {
-				$key = $event_key . ':' . $prop_name;
+			foreach ( $value as $propName => $propValue ) {
+				$key = $event_key . ':' . $propName;
 
 				if ( ! isset( $unique_props[ $key ] ) ) {
-					$type = gettype( $prop_value );
+					$type = gettype( $propValue );
 
-					if ( is_numeric( $prop_value ) ) {
-						$type = is_int( $prop_value ) ? 'int' : 'float';
+					if ( is_numeric( $propValue ) ) {
+						$type = is_int( $propValue ) ? 'int' : 'float';
 					}
-					if ( is_bool( $prop_value ) ) {
+					if ( is_bool( $propValue ) ) {
 						$type = 'bool';
 					}
-					if ( is_null( $prop_value ) ) {
+					if ( is_null( $propValue ) ) {
 						$type = 'null';
 					}
-					if ( is_string( $prop_value ) ) {
-						$object_test = json_decode( $prop_value );
+					if ( is_string( $propValue ) ) {
+						$object_test = json_decode( $propValue );
 						if ( is_object( $object_test ) ) {
 							$type = 'object';
 						}
@@ -108,7 +108,7 @@ class JSONEventTrackingHandler {
 					$unique_props[ $key ] = sprintf(
 						'%s: %s (%s)',
 						$title,
-						$prop_name,
+						$propName,
 						$type
 					);
 				}
@@ -116,13 +116,13 @@ class JSONEventTrackingHandler {
 		}
 
 		foreach ( $unique_props as $key => $value ) {
-			$formatted_items[] = [
+			$formattedItems[] = [
 				'id'    => $key,
 				'title' => $value,
 			];
 		}
 
-		return $formatted_items;
+		return $formattedItems;
 	}
 
 	/**
@@ -134,18 +134,18 @@ class JSONEventTrackingHandler {
 	 *
 	 * @return bool
 	 */
-	public static function assess_event_object_tracking_conditions( $passes, $conditions, $subscriber ) {
+	public static function assessEventObjectTrackingConditions( $passes, $conditions, $subscriber ) {
 		if ( ! Helper::isExperimentalEnabled( 'event_tracking' ) ) {
 			return false;
 		}
 
-		$has_subscriber = Subscriber::where( 'id', $subscriber->id )->where(
+		$hasSubscriber = Subscriber::where( 'id', $subscriber->id )->where(
 			function ( $q ) use ( $conditions ) {
 				do_action_ref_array( 'fluentcrm_contacts_filter_event_tracking_objects', [ &$q, $conditions ] );
 			}
 		)->first();
 
-		return (bool) $has_subscriber;
+		return (bool) $hasSubscriber;
 	}
 
 	/**
@@ -156,7 +156,7 @@ class JSONEventTrackingHandler {
 	 *
 	 * @return \ContactsQuery
 	 */
-	public static function apply_event_tracking_filter( $query, $filters ) {
+	public function applyEventTrackingFilter( $query, $filters ) {
 		global $wpdb;
 
 		if ( ! Helper::isExperimentalEnabled( 'event_tracking' ) ) {
@@ -170,23 +170,24 @@ class JSONEventTrackingHandler {
 
 			$relation = 'trackingEvents';
 
-			$filter_prop = $filter['property'];
+			$filterProp = $filter['property'];
 
-			if ( 'event_tracking_json_prop' === $filter_prop || 'event_tracking_object_prop' === $filter_prop ) {
-				$event_prop_key = Arr::get( $filter, 'extra_value' );
+			if ( 'event_tracking_json_prop' === $filterProp || 'event_tracking_object_prop' === $filterProp ) {
+				$eventPropKey = Arr::get( $filter, 'extra_value' );
 
-				$key = explode( ':', $event_prop_key );
+				$key = explode( ':', $eventPropKey );
 
-				$event_key_var = $key[0];
-				$prop_name     = $key[1];
-				$prop_type     = isset( $key[2] ) ? $key[2] : 'string';
+				$eventKey = $key[0];
+				$propName = $key[1];
+				$propType = isset( $key[2] ) ? $key[2] : 'string';
 
-				if ( ! $event_key_var ) {
+				if ( ! $eventKey ) {
 					continue;
 				}
 
-				switch ( $prop_type ) {
+				switch ( $propType ) {
 					case 'int':
+						// $query->whereRaw('value', [200])
 				}
 
 				$operator = $filter['operator'];
@@ -194,10 +195,10 @@ class JSONEventTrackingHandler {
 				if ( doing_action( 'fluent_crm/event_tracked' ) ) {
 					// We only care about the latest event.
 					$subquery = "(
-						SELECT JSON_EXTRACT(`value`, '$.{$prop_name}')
+						SELECT JSON_EXTRACT(`value`, '$.{$propName}')
 						FROM `{$wpdb->prefix}fc_event_tracking`
 						WHERE `subscriber_id` = `{$wpdb->prefix}fc_subscribers`.`id`
-							AND `event_key` = '{$event_key_var}'
+							AND `event_key` = '{$eventKey}'
 						ORDER BY `created_at` DESC
 						LIMIT 1
 					)";
@@ -209,83 +210,83 @@ class JSONEventTrackingHandler {
 					} elseif ( in_array( $operator, [ '<', '>' ], true ) ) {
 						$query->whereRaw( "{$subquery} {$operator} ?", [ (float) $filter['value'] ] );
 					} elseif ( 'contains' === $operator ) {
-						$escaped_value = $wpdb->esc_like( $filter['value'] );
-						$query->whereRaw( "{$subquery} LIKE ?", [ '%' . $escaped_value . '%' ] );
+						$escapedValue = $wpdb->esc_like( $filter['value'] );
+						$query->whereRaw( "{$subquery} LIKE ?", [ '%' . $escapedValue . '%' ] );
 					} elseif ( 'not_contains' === $operator ) {
-						$escaped_value = $wpdb->esc_like( $filter['value'] );
-						$query->whereRaw( "{$subquery} NOT LIKE ?", [ '%' . $escaped_value . '%' ] );
+						$escapedValue = $wpdb->esc_like( $filter['value'] );
+						$query->whereRaw( "{$subquery} NOT LIKE ?", [ '%' . $escapedValue . '%' ] );
 					}
 				} elseif ( '=' === $operator ) {
 						$query->whereHas(
 							$relation, function ( $q ) use (
 								$filter,
-								$event_key_var,
-								$prop_name,
+								$eventKey,
+								$propName,
 							) {
 								$q
 									->where(
 										'event_key',
-										$event_key_var
+										$eventKey
 									)
-									->whereRaw( "JSON_EXTRACT(`value`, '$.{$prop_name}') = ?", [ (float) $filter['value'] ] );
+									->whereRaw( "JSON_EXTRACT(`value`, '$.{$propName}') = ?", [ (float) $filter['value'] ] );
 							}
 						);
 				} elseif ( '!=' === $operator ) {
 					$query->whereDoesntHave(
 						$relation, function ( $q ) use (
 							$filter,
-							$event_key_var,
-							$prop_name,
+							$eventKey,
+							$propName,
 						) {
 							$q
 								->where(
 									'event_key',
-									$event_key_var
+									$eventKey
 								)
-								->whereRaw( "JSON_EXTRACT(`value`, '$.{$prop_name}') = ?", [ (float) $filter['value'] ] );
+								->whereRaw( "JSON_EXTRACT(`value`, '$.{$propName}') = ?", [ (float) $filter['value'] ] );
 						}
 					);
 				} elseif ( in_array( $operator, [ '<', '>' ], true ) ) {
 					$query->whereHas(
 						$relation, function ( $q ) use (
 							$filter,
-							$event_key_var,
-							$prop_name,
+							$eventKey,
+							$propName,
 							$operator,
 						) {
 							$q
-								->where( 'event_key', $event_key_var )
-								->whereRaw( "JSON_EXTRACT(`value`, '$.{$prop_name}') {$operator} ?", [ (float) $filter['value'] ] );
+								->where( 'event_key', $eventKey )
+								->whereRaw( "JSON_EXTRACT(`value`, '$.{$propName}') {$operator} ?", [ (float) $filter['value'] ] );
 						}
 					);
 				} elseif ( 'contains' === $operator ) {
 					$query->whereHas(
 						$relation, function ( $q ) use (
 							$filter,
-							$event_key_var,
-							$prop_name,
+							$eventKey,
+							$propName,
 							$wpdb,
 						) {
-							$escaped_value = $wpdb->esc_like( $filter['value'] );
+							$escapedValue = $wpdb->esc_like( $filter['value'] );
 
 							$q
-								->where( 'event_key', $event_key_var )
-								->whereRaw( "JSON_EXTRACT(`value`, '$.{$prop_name}') LIKE '%{$escaped_value}%'" );
+								->where( 'event_key', $eventKey )
+								->whereRaw( "JSON_EXTRACT(`value`, '$.{$propName}') LIKE '%{$escapedValue}%'" );
 						}
 					);
 				} elseif ( 'not_contains' === $operator ) {
 						$query->whereDoesntHave(
 							$relation, function ( $q ) use (
 								$filter,
-								$event_key_var,
-								$prop_name,
+								$eventKey,
+								$propName,
 								$wpdb,
 							) {
-								$escaped_value = $wpdb->esc_like( $filter['value'] );
+								$escapedValue = $wpdb->esc_like( $filter['value'] );
 
 								$q
-									->where( 'event_key', $event_key_var )
-									->whereRaw( "JSON_EXTRACT(`value`, '$.{$prop_name}') LIKE '%{$escaped_value}%'" );
+									->where( 'event_key', $eventKey )
+									->whereRaw( "JSON_EXTRACT(`value`, '$.{$propName}') LIKE '%{$escapedValue}%'" );
 							}
 						);
 						break;
@@ -304,7 +305,7 @@ class JSONEventTrackingHandler {
 	 *
 	 * @return array<string,mixed>
 	 */
-	public function add_subscriber_info_widgets( $widgets, $subscriber ) {
+	public function addSubscriberInfoWidgets( $widgets, $subscriber ) {
 		if ( ! Helper::isExperimentalEnabled( 'event_tracking' ) ) {
 			return $widgets;
 		}
@@ -342,7 +343,7 @@ class JSONEventTrackingHandler {
 		$html .= '</ul></div>';
 
 		$widgets['event_tracking_json'] = [
-			'title'          => __( 'Event Tracking (JSON)', 'fluent-crm-custom-features' ),
+			'title'          => __( 'Event Tracking (JSON)', 'fluent-crm' ),
 			'content'        => $html,
 			'has_pagination' => $events->total() > $events->perPage(),
 			'total'          => $events->total(),
@@ -360,14 +361,14 @@ class JSONEventTrackingHandler {
 	 *
 	 * @return array<string,mixed>
 	 */
-	public function add_event_tracking_filter_options( $groups ) {
+	public function addEventTrackingFilterOptions( $groups ) {
 		if ( ! Helper::isExperimentalEnabled( 'event_tracking' ) ) {
 			return $groups;
 		}
 
 		foreach ( $groups as $key => $group ) {
 			if ( 'event_tracking' === $key ) {
-				$groups[ $key ]['children'] = array_merge( $group['children'], $this->get_condition_items() );
+				$groups[ $key ]['children'] = array_merge( $group['children'], $this->getConditionItems() );
 				break;
 			}
 		}
@@ -381,14 +382,14 @@ class JSONEventTrackingHandler {
 	 * @param array<int<0,max>,array<string,mixed>> $items The condition items.
 	 * @return array<int<0,max>,array<string,mixed>>
 	 */
-	public function add_event_tracking_condition_options( $items ) {
+	public function addEventTrackingConditionOptions( $items ) {
 		if ( ! Helper::isExperimentalEnabled( 'event_tracking' ) ) {
 			return $items;
 		}
 
 		foreach ( $items as $key => $item ) {
 			if ( 'event_tracking' === $item['value'] ) {
-				$items[ $key ]['children'] = array_merge( $item['children'], $this->get_condition_items() );
+				$items[ $key ]['children'] = array_merge( $item['children'], $this->getConditionItems() );
 				break;
 			}
 		}
@@ -401,10 +402,10 @@ class JSONEventTrackingHandler {
 	 *
 	 * @return array<int<0,max>,array<string,mixed>>
 	 */
-	private function get_condition_items() {
+	private function getConditionItems() {
 		return [
 			[
-				'label'            => __( 'Event JSON Prop', 'fluent-crm-custom-features' ),
+				'label'            => __( 'Event JSON Prop', 'fluent-crm' ),
 				'value'            => 'event_tracking_json_prop',
 				'type'             => 'composite_optioned_compare',
 				'help'             => 'The compare value will be matched with selected event & last recorded value of the selected event prop',
