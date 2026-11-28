@@ -4,7 +4,7 @@
  * Plugin Name: FluentCRM - Custom events, actions and conditionals.
  * Plugin URI: https://github.com/danieliser/fluent-crm-json-events
  * Description:
- * Version:
+ * Version: 1.0.1
  * Author: Code Atlantic LLC
  * Author URI: https://code-atlantic.com/
  * License:
@@ -22,6 +22,13 @@ use function Crontrol\get_hook_callbacks;
 
 // Register autoloader.
 require_once __DIR__ . '/vendor/autoload.php';
+
+// Daniel's 2026-11-28 decision: mark contacts bounced on the fourth soft bounce.
+if ( 'wppopupmaker.com' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+	add_filter( 'fluent_crm/soft_bounce_limit', static function () {
+		return 3;
+	} );
+}
 
 add_action(
 	'init',
